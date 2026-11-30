@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.lulla.app",
+      "sha256_cert_fingerprints": [
+        "FB:1A:0A:EC:92:4D:AD:06:C4:EE:C6:7D:EF:6C:6F:E4:6B:79:96:7D:06:93:9E:3B:F1:4A:4A:07:A1:3A:37:90",
+        "8A:06:0D:4F:B8:45:C2:01:3B:04:6D:1E:18:35:3D:08:50:1E:D4:EA:DF:DD:DB:F2:9E:5F:53:4A:8C:C4:E7:53"
+      ]
+    }
+  }
+]
