@@ -12,7 +12,7 @@ import { getPushCred } from '../domain/pushCred'
 import { db } from '../db/schema'
 import { useSyncStore } from '../store/syncStore'
 import { useApplyTheme } from '../hooks/useTheme'
-import { openSyncEvents } from '../sync/live'
+import { useAutoSync } from '../sync/useAutoSync'
 import { Sun, Milk, Moon, Baby, Flag, Repeat, BarChart3, Info, Settings, type LucideIcon } from 'lucide-react'
 
 const NAV: { to: string; label: string; Icon: LucideIcon }[] = [
@@ -64,39 +64,7 @@ export function AppLayoutPage() {
   }, [])
   const user = useSyncStore((s) => s.user)
 
-  // Auto-sync when a signed-in device is in a ready household: kick off shortly
-  // after any local data revision, whenever the tab regains focus, and on a fixed
-  // interval so changes made on other devices show up without user action.
-  useEffect(() => {
-    if (!syncReady || !user) return
-    const syncNow = useSyncStore.getState().syncNow
-    let t: number | undefined
-    const schedule = () => {
-      if (t) window.clearTimeout(t)
-      t = window.setTimeout(() => { void syncNow() }, 4000)
-    }
-    schedule()
-    const onFocus = () => schedule()
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') schedule()
-    }
-    const poll = window.setInterval(() => { void syncNow() }, 60000)
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      if (t) window.clearTimeout(t)
-      window.clearInterval(poll)
-      window.removeEventListener('focus', onFocus)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [syncReady, user, pushRev])
-
-  // The SSE stream lives in its own effect so local event pushes (pushRev) do
-  // not tear it down and reopen it on every change.
-  useEffect(() => {
-    if (!syncReady || !user) return
-    return openSyncEvents(() => { void useSyncStore.getState().syncNow() })
-  }, [syncReady, user])
+  useAutoSync(!!syncReady && !!user, pushRev)
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col lg:max-w-6xl lg:flex-row">
