@@ -54,19 +54,21 @@ export function durationMinutes(e: EventRecord): number {
 
 export interface StatusCards {
   feedText: string
+  feedDetail: string
   sleepText: string
   diaperText: string
   lastSleep: EventRecord | null
 }
 
-export function selectStatusCards(events: EventRecord[]): StatusCards {
+export function selectStatusCards(events: EventRecord[], now = new Date()): StatusCards {
   const byType = (t: string) => events.filter((e) => e.type === t)
   const last = (arr: EventRecord[]) => arr.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)
   const feed = [...byType('feeding')].sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)
   const sleep = last(byType('sleep'))
   const diaper = last(byType('diaper'))
   return {
-    feedText: feed ? summarizeFeed(feed) : '—',
+    feedText: feed ? elapsedSince(feed.startedAt, now) : '—',
+    feedDetail: feed ? summarizeFeed(feed) : '',
     sleepText: sleep
       ? sleep.endedAt
         ? `${durationMinutes(sleep)}m`
@@ -77,20 +79,31 @@ export function selectStatusCards(events: EventRecord[]): StatusCards {
   }
 }
 
+/** Time since a feed began, to the minute: "2h 15m ago". */
+function elapsedSince(iso: string, now: Date): string {
+  const mins = Math.floor((now.getTime() - new Date(iso).getTime()) / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h ${mins % 60}m ago`
+  return `${Math.floor(hours / 24)}d ago`
+}
+
 function summarizeFeed(e: EventRecord): string {
-  const p = e.payload as { kind: string; side?: string; amount?: number; unit?: string; foods?: string[] }
-  const at = new Date(e.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  const p = e.payload as { kind: string; side?: string; amount?: number; unit?: string }
+  const side = p.side === 'left' ? 'Left' : p.side === 'right' ? 'Right' : 'Both'
+  const amount = p.amount && p.unit ? ` · ${p.amount} ${p.unit}` : ''
   switch (p.kind) {
     case 'breast':
-      return `${at} · breast ${p.side}${p.amount != null && p.unit ? ` · ${p.amount} ${p.unit}` : ''}`
+      return `${side} breast${amount}`
     case 'bottle':
-      return `${at} · ${p.amount} ${p.unit}`
+      return `Bottle${amount}`
     case 'pump':
-      return `${at} · pump ${p.amount} ${p.unit}`
+      return `Pump ${side.toLowerCase()}${amount}`
     case 'solids':
-      return `${at} · solids`
+      return 'Solids'
     default:
-      return at
+      return ''
   }
 }
 

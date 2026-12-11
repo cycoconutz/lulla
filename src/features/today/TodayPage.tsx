@@ -36,21 +36,24 @@ export function TodayPage() {
     [],
   )
 
+  // One lookup per type, so a newer diaper cannot hide a feed from yesterday.
   const latest = useLiveQuery(
     () =>
       selected
-        ? latestEventOfTypes(selected.id!, ['feeding', 'sleep', 'diaper'])
-        : Promise.resolve(undefined),
+        ? Promise.all(
+            (['feeding', 'sleep', 'diaper'] as const).map((t) => latestEventOfTypes(selected.id!, [t])),
+          )
+        : Promise.resolve([]),
     [selected?.id],
-    undefined,
+    [],
   )
 
   const summary = useMemo(() => summarizeToday(eventsToday ?? []), [eventsToday])
   const cards = useMemo(() => {
     const merged: EventRecord[] = [...(eventsToday ?? [])]
-    if (latest) merged.push(latest)
-    return selectStatusCards(merged)
-  }, [eventsToday, latest])
+    for (const e of latest ?? []) if (e) merged.push(e)
+    return selectStatusCards(merged, now)
+  }, [eventsToday, latest, now])
 
   const lastWake = useMemo(() => {
     if (!eventsToday) return null
@@ -91,7 +94,7 @@ export function TodayPage() {
       )}
 
       <section className="grid grid-cols-3 gap-2 lg:gap-3">
-        <StatusCard label="Last feed" value={cards.feedText} onClick={() => navigate('/feeding')} />
+        <StatusCard label="Last feed" value={cards.feedText} detail={cards.feedDetail} onClick={() => navigate('/feeding')} />
         <StatusCard label="Last sleep" value={cards.sleepText} onClick={() => navigate('/sleep')} />
         <StatusCard label="Last diaper" value={cards.diaperText} onClick={() => navigate('/diapers')} />
       </section>
@@ -139,11 +142,12 @@ export function TodayPage() {
   )
 }
 
-function StatusCard({ label, value, onClick }: { label: string; value: string; onClick: () => void }) {
+function StatusCard({ label, value, detail, onClick }: { label: string; value: string; detail?: string; onClick: () => void }) {
   return (
     <button onClick={onClick} className="card !p-3 text-left transition active:scale-[0.97]">
       <p className="text-[11px] font-extrabold uppercase tracking-wider text-muted">{label}</p>
       <p className="mt-1 truncate text-sm font-extrabold">{value}</p>
+      {detail && <p className="mt-0.5 text-xs text-muted">{detail}</p>}
     </button>
   )
 }
