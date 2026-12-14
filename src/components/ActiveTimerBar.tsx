@@ -28,7 +28,14 @@ export function ActiveTimerBar() {
     >
       {timers.map((t) => {
         const duration = now.getTime() - new Date(t.startedAt).getTime()
-        const label = t.type === 'sleep' ? 'Sleeping' : t.type === 'feeding' ? 'Nursing' : 'Timer'
+        const label =
+          t.type === 'sleep'
+            ? 'Sleeping'
+            : t.type === 'feeding'
+              ? 'Nursing'
+              : t.type === 'routine'
+                ? ((t.payload as { name?: string }).name ?? 'Routine')
+                : 'Timer'
         return (
           <div
             key={t.id}

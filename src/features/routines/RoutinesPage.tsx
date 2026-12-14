@@ -4,13 +4,16 @@ import { useSelectedChild } from '../../hooks/useChildren'
 import { useExitTransition } from '../../hooks/useExitTransition'
 import { eventsOnDay, recordEvent, deleteEvent } from '../../domain/repositories'
 import type { EntityId } from '../../domain/types'
-import { nowIso, formatTime } from '../../domain/time'
+import { nowIso, formatTime, formatDuration } from '../../domain/time'
+import { useUIStore } from '../../store/ui'
+import { useNow } from '../../hooks/useNow'
 import { db } from '../../db/schema'
 import { Sheet } from '../../components/ui/Sheet'
 import { EditEntrySheet } from '../shared/EditEntrySheet'
 import { Check, Pencil, Trash2 } from 'lucide-react'
 import type { EventRecord } from '../../domain/types'
 
+const TIMED_ROUTINE = 'Tummy time'
 const ROUTINE_PRESETS = ['Tummy time', 'Bath', 'Story time', 'Walk', 'Playtime', 'Massage', 'High chair time']
 
 export function RoutinesPage() {
@@ -33,7 +36,26 @@ function Routines({ childId }: { childId: EntityId }) {
   const eventsToday = useLiveQuery(() => eventsOnDay(childId), [childId], [])
   const routines = useLiveQuery(() => db.events.where('type').equals('routine').and(() => true).toArray(), [])
 
+  const activeTimers = useUIStore((s) => s.activeTimers)
+  const stopTimer = useUIStore((s) => s.stopTimer)
+  const now = useNow(1000)
+  const tummyTimer = activeTimers.find(
+    (t) => t.type === 'routine' && (t.payload as { name?: string }).name === TIMED_ROUTINE,
+  )
+
   const log = (name: string) => {
+    if (name === TIMED_ROUTINE) {
+      if (!tummyTimer) {
+        void useUIStore.getState().startTimer({
+          childId,
+          type: 'routine',
+          startedAt: nowIso(),
+          payload: { name, timed: true },
+          createdAt: nowIso(),
+        })
+      }
+      return
+    }
     void recordEvent({
       childId,
       type: 'routine',
@@ -60,6 +82,20 @@ function Routines({ childId }: { childId: EntityId }) {
 
   return (
     <div className="space-y-4">
+      {tummyTimer && (
+        <div className="card flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold">Tummy time</p>
+            <p className="text-xs text-muted">Started {formatTime(tummyTimer.startedAt)}</p>
+          </div>
+          <p className="font-mono text-xl font-extrabold tabular-nums text-gold-deep">
+            {formatDuration(now.getTime() - new Date(tummyTimer.startedAt).getTime(), true)}
+          </p>
+          <button onClick={() => void stopTimer(tummyTimer)} className="btn-gold !px-4 !py-2 text-sm">
+            Stop
+          </button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-1.5">
         {allNames.map((name) => (
           <button
@@ -102,7 +138,14 @@ function Routines({ childId }: { childId: EntityId }) {
                 >
                   <span>{(e.payload as { name: string }).name}</span>
                   <span className="flex items-center gap-1.5">
-                    <span className="text-muted">{formatTime(e.startedAt)}</span>
+                    <span className="text-muted">
+                      {formatTime(e.startedAt)}
+                      {e.endedAt
+                        ? ` · ${formatDuration(new Date(e.endedAt).getTime() - new Date(e.startedAt).getTime(), true)}`
+                        : (e.payload as { timed?: boolean }).timed
+                          ? ' · running'
+                          : ''}
+                    </span>
                     <button
                       onClick={() => setEditing(e)}
                       className="rounded-lg p-1 text-muted hover:bg-ink/10"

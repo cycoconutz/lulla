@@ -78,6 +78,17 @@ export const useUIStore = create<UIState>((set, get) => ({
         const dup = await findActiveFeedingTimer(e)
         if (dup) return dup
       }
+      if (e.type === 'routine') {
+        const name = (e.payload as { name?: string }).name
+        const events = await eventsForChild(e.childId)
+        const dup = events.find(
+          (t) => t.type === 'routine' && isActiveTimer(t) && (t.payload as { name?: string }).name === name,
+        )
+        if (dup?.id) {
+          await get().loadActiveTimers(e.childId)
+          return dup.id
+        }
+      }
       if (e.type === 'sleep') {
         const reopen = await findReopenCandidate(
           e.childId,
@@ -133,6 +144,7 @@ async function quietNoiseOnSleepEnd(): Promise<void> {
  * it: a sleep start already has the merge window to make it idempotent.
  */
 function startKey(e: Omit<EventRecord, 'id' | 'updatedAt'>): string | undefined {
+  if (e.type === 'routine') return `${e.childId}|routine|${(e.payload as { name?: string }).name ?? ''}`
   if (e.type !== 'feeding') return undefined
   const p = e.payload as { kind?: string; side?: string }
   return `${e.childId}|${p.kind ?? ''}|${p.side ?? ''}`
@@ -141,6 +153,7 @@ function startKey(e: Omit<EventRecord, 'id' | 'updatedAt'>): string | undefined 
 export function isActiveTimer(e: EventRecord): boolean {
   if (e.endedAt) return false
   if (e.type === 'sleep') return true
+  if (e.type === 'routine') return (e.payload as { timed?: boolean }).timed === true
   if (e.type === 'feeding') {
     const p = e.payload
     return 'kind' in p && (p.kind === 'breast' || p.kind === 'pump')

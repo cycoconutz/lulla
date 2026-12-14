@@ -48,6 +48,8 @@ export type DiaperPayload = {
 
 export type RoutinePayload = {
   name: string
+  /** Set on routines started as a timer; older one-tap logs lack it and are never "running". */
+  timed?: boolean
 }
 
 export type MilestonePayload = {

@@ -48,7 +48,8 @@ export function draftFromEvent(rec: EventRecord): EventDraft | null {
       }
     }
     case 'routine': {
-      const p = rec.payload as { name?: unknown }
+      const p = rec.payload as { name?: unknown; timed?: unknown }
+      if (p.timed === true && rec.endedAt === undefined) return null
       return {
         type: 'routine',
         startedAt: rec.startedAt,
@@ -130,7 +131,8 @@ export function applyEdit(rec: EventRecord, draft: EventDraft): EditOutcome {
     case 'routine': {
       const name = draft.name.trim()
       if (!name) return { ok: false, error: 'Enter a routine name.' }
-      return { ok: true, record: { ...rec, startedAt: at(startMs), endedAt: undefined, payload: { name } } }
+      // Keep a timed routine's end so a finished tummy time does not turn back into a running timer.
+      return { ok: true, record: { ...rec, startedAt: at(startMs), endedAt: rec.endedAt, payload: { ...(rec.payload as object), name } as EventRecord['payload'] } }
     }
 
     case 'feeding': {
